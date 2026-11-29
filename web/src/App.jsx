@@ -24,7 +24,7 @@ const StoryRoot = lazy(() => import("./StoryRoot.jsx"));
 // The Real-or-mock modal (shared/mode-modal): the one-line facts the old simulation banner carried. The measured card is static evidence in both modes.
 const MODE_LINES = {
   mock: "Everything on this page is simulated: a mock token and a mock door that checks one rule shape, not a Cedar engine, and it decides nothing real (whether the real rule compares exactly was not measured). Only the measured card further down is static evidence from a real tenant.",
-  real: "REAL is one read-only probe: a token from your PingFederate, then tools/list, CountTool and ListIndexTool on your door, with the real token shown on purpose; it creates no policy, so it shows only what your door already has. The scenarios, the flow and the mock door (one rule shape, not a Cedar engine) stay simulated, and the measured card is static evidence.",
+  real: "REAL is one read-only probe: a token from your PingFederate, then tools/list, CountTool and ListIndexTool on your door, with the real token shown on purpose; it creates no policy. The scenarios, the flow and the mock door (one rule shape, not a Cedar engine) stay simulated, and the measured card is static evidence.",
 };
 
 // If the Story chunk cannot load (the lab was rebuilt, a stale file name, the network) the page must survive: Demo mode is never taken down by Story.
