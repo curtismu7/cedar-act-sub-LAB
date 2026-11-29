@@ -69,15 +69,41 @@ describe("the page", () => {
     expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 
-  it("the modal says REAL, and that everything but the Real run panel stays simulated, when the lab runs in Real", async () => {
+  it("the modal says REAL, that it is one read-only probe (what it reads, that it creates no policy), and that the scenarios, the flow and the mock door stay simulated, when the lab runs in Real", async () => {
     sessionStorage.clear();
     mockFetch({ source: "real" });
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
     const modal = screen.getByTestId("mode-modal");
     expect(modal.textContent).toMatch(/REAL/);
-    expect(modal.textContent).toMatch(/Everything else on this page stays simulated/);
-    expect(modal.textContent).toMatch(/not a Cedar engine/);
+    expect(modal.textContent).toMatch(/one read-only probe/);
+    expect(modal.textContent).toMatch(/tools\/list, CountTool and ListIndexTool on your door/);
+    expect(modal.textContent).toMatch(/real token shown on purpose/);
+    expect(modal.textContent).toMatch(/creates no policy/);
+    expect(modal.textContent).toMatch(/The scenarios, the flow and the mock door \(one rule shape, not a Cedar engine\) stay simulated/);
+    expect(modal.textContent).toMatch(/measured card is static evidence/);
+  });
+
+  it("shows nothing until /api/info has said which mode the server holds (a Real lab never flashes MOCK), and nothing when it fails", async () => {
+    sessionStorage.clear();
+    mockFetch({ source: "real" });
+    const answer = global.fetch;
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    global.fetch = (path, opts) => (path === "/api/info" ? gate.then(() => answer(path, opts)) : answer(path, opts));
+    const first = render(<App />);
+    await screen.findByTestId("intro");
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
+    release();
+    await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
+    first.unmount();
+    sessionStorage.clear();
+    const ok = global.fetch;
+    global.fetch = (path, opts) => (path === "/api/info" ? Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) }) : ok(path, opts));
+    render(<App />);
+    await screen.findByTestId("intro");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 
   it("a Real lab still shows REAL after the first (Mock) answer was dismissed", async () => {

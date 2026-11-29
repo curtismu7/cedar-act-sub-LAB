@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +17,8 @@ beforeAll(() => {
   if (!HTMLElement.prototype.releasePointerCapture) HTMLElement.prototype.releasePointerCapture = () => {};
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+// An open Mock/Real modal owns the keyboard (Escape closes the modal, not a dialog behind it), so these tests start with the Mock modal already dismissed.
+beforeEach(() => { try { sessionStorage.setItem("cas-mode-seen-mock", "1"); } catch { /* none */ } });
 
 const pkgVersion = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")).version;
 const talkMd = readFileSync(join(process.cwd(), "docs", "talk-track.md"), "utf8");
@@ -106,6 +108,7 @@ describe("Shelf link", () => {
     for (const shelf of [{ shelfUrl: null }, null]) {
       const err = errors();
       stubFetch(shelf);
+      sessionStorage.clear(); // the Mock modal is the sentinel that /api/info has answered and the page has settled
       const { unmount } = render(<App />);
       const menu = within(await screen.findByTestId("top-menu"));
       await waitFor(() => expect(screen.getByTestId("mode-modal")).toBeTruthy());

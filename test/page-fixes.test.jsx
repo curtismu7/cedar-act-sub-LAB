@@ -164,7 +164,7 @@ describe("honesty (B1, M1, M3, M4, M5, M6, BD-1, BD-3, BD-7, R2)", () => {
     render(<App />);
     const intro = await screen.findByTestId("intro");
     expect(intro.textContent).toMatch(/Cedar is the policy language Privilege uses for its AI policies/);
-    expect(screen.getByTestId("mode-modal").textContent).toMatch(/not a Cedar engine/);
+    expect((await screen.findByTestId("mode-modal")).textContent).toMatch(/not a Cedar engine/);
   });
 
   it("m2 the policy list says the Cedar is this lab's generated shape, and only the contains test was read from the tenant", async () => {
