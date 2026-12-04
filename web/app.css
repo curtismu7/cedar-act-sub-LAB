@@ -43,7 +43,10 @@ main {
   margin: 0 auto;
 }
 
+/* display: block keeps this lab's card in normal flow: the shared sheet's .card is a grid with a gap (a different
+   component with the same name). */
 .card {
+  display: block;
   border: 1px solid var(--border);
   border-top: 3px solid var(--accent);
   border-radius: 10px;
