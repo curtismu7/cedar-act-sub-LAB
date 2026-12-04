@@ -48,6 +48,10 @@ describe("placeholder port and identity", () => {
     expect(serverSrc).toMatch(/PORT_DEFAULT = 7819/);
   });
 
+  it("passes SHELF_URL for the header's Shelf link (GET /api/shelf), defaulting to the lab-proxy shelf: a container cannot read ~/Development/.env", () => {
+    expect(compose).toMatch(/^\s+- SHELF_URL=\$\{SHELF_URL:-https:\/\/local\.ping-devops\.com:8443\/demo-shelf\}$/m);
+  });
+
   it("the container never hardcodes credentials: no PF_*/DOOR_*/proxy values inline (Real settings come only from the owner's optional .env file)", () => {
     expect(compose).not.toMatch(/PF_CLIENT_SECRET|PF_ISSUER|DOOR_URL/);
     // An optional, owner-supplied env_file is allowed (pf-privilege-obo-LAB pattern): compose refuses to start without it,

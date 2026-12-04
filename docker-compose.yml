@@ -15,6 +15,8 @@ services:
       - PORT=7819
       - BIND_ALL=1
       - LAB_ALLOWED_HOSTS=localhost:${HOST_PORT:-7819},127.0.0.1:${HOST_PORT:-7819},cedar-act-sub-lab.local.ping-devops.com:7819,cedar-act-sub-lab:7819,cedar-act-sub-lab.local.ping-devops.com:8443,local.ping-devops.com:8443
+      # The header's Shelf link (GET /api/shelf). A container cannot read ~/Development/.env.
+      - SHELF_URL=${SHELF_URL:-https://local.ping-devops.com:8443/demo-shelf}
     read_only: true
     tmpfs:
       - /tmp
