@@ -5,6 +5,7 @@ import App from "../web/src/App.jsx";
 
 // The header shows this lab's own Verified / In progress mark, read from the same GET /api/shelf call the shelf link makes (through the lab-proxy that
 // call reaches the shelf, whose payload lists every demo with its mark). The lab's own /api/shelf has no demos, so there is no mark then.
+// Marks deliberately move into <main>, never into a second TopMenu children slot.
 beforeAll(() => {
   global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   global.DOMMatrixReadOnly = class { constructor() {} };
@@ -24,18 +25,21 @@ function stubFetch(shelf) {
   };
 }
 
-describe("verification mark in the header", () => {
-  it("shows this lab's own mark inside the top menu, and no other lab's", async () => {
+describe("verification mark below the standard menu", () => {
+  it("shows this lab's own mark below the top menu, and no other lab's", async () => {
     stubFetch({ shelfUrl: "http://shelf.example", demos: [
-      { id: "other-lab", verification: mark("in-progress", "In progress") },
-      { id: "cedar-act-sub-lab", verification: mark("verified", "Verified", { note: "Every scenario run on the mock" }) }
+      { id: "other-lab", verification: { status: "in-progress", label: "In progress" } },
+      { id: "cedar-act-sub-lab", verification: { status: "verified", label: "Verified", note: "Every scenario run on the mock" } }
     ] });
     render(<App />);
-    const bar = within(await screen.findByTestId("top-menu"));
-    expect(await bar.findByText("Verified")).toBeInTheDocument();
-    expect(bar.queryByText("In progress")).toBeNull();
+    await screen.findByTestId("top-menu");
+    const mark = within(document.querySelector("main .verify"));
+    expect(await mark.findByText("Verified")).toBeInTheDocument();
+    expect(mark.queryByText("In progress")).toBeNull();
+    expect(document.querySelector("main .verify")).not.toBeNull();
+    expect(document.querySelector(".top-menu .verify")).toBeNull();
     expect(document.querySelectorAll(".verify")).toHaveLength(1);
-    expect(bar.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every scenario run on the mock"));
+    expect(mark.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every scenario run on the mock"));
   });
 
   it("shows nothing without a mark, when /api/shelf returns only {shelfUrl}, or when the shelf is unreachable", async () => {

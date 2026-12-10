@@ -166,7 +166,7 @@ export default function FlowSim({ activeScenario, speed, resetKey }) {
         <button type="button" onClick={reset}>
           Reset diagram
         </button>
-        <span className="hint">Drag the boxes; Simulate keeps them where you put them. Speed is in the header; Reset restores the box positions.</span>
+        <span className="hint">Drag the boxes; Simulate keeps them where you put them. Speed is above the walk-through; Reset diagram restores the box positions.</span>
       </div>
       <p className="hint run-status" role="status" data-testid="run-status">{running ? "Running the walk…" : result ? summary(result) : ""}</p>
       <div className="flow-canvas">
