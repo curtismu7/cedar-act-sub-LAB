@@ -246,12 +246,12 @@ describe("Real toggle reason (BD-2)", () => {
   it("the reason is visible text beside the toggle, linked by aria-describedby, not only a tooltip", async () => {
     mockFetch();
     render(<App />);
-    const select = await screen.findByTestId("mode-select");
-    await waitFor(() => expect(select.getAttribute("aria-describedby")).toBeTruthy());
-    const reason = document.getElementById(select.getAttribute("aria-describedby"));
+    const mock = await screen.findByTestId("mode-mock");
+    await waitFor(() => expect(mock.getAttribute("aria-describedby")).toBeTruthy());
+    const reason = document.getElementById(mock.getAttribute("aria-describedby"));
     expect(reason.textContent).toMatch(/Real is owner-only/);
     expect(reason.textContent).toMatch(/npm run real/);
-    expect(reason.closest("header")).not.toBeNull();
+    expect(reason.closest("main .lab-controls")).not.toBeNull();
     expect(reason.hidden).toBe(false);
     expect(screen.getByTestId("mode-real").title).toBe(REAL_REASON); // the tooltip stays as well
   });
@@ -330,13 +330,15 @@ describe("navigation (BD-8)", () => {
   it("aria-current follows the section the viewer picked", async () => {
     mockFetch();
     render(<App />);
-    const nav = await screen.findByRole("navigation", { name: "Sections" });
+    const nav = await screen.findByRole("navigation", { name: "Lab sections" });
     const cur = () => [...nav.querySelectorAll("a")].filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
     expect(cur()).toEqual(["Walk"]);
+    expect(within(nav).getByRole("link", { name: "Measured" })).toHaveAttribute("href", "#evidence");
+    expect(within(nav).getByRole("link", { name: "Walk" })).toHaveAttribute("href", "#flow");
     fireEvent.click(within(nav).getByRole("link", { name: "Measured" }));
-    expect(cur()).toEqual(["Measured"]);
+    await waitFor(() => expect(cur()).toEqual(["Measured"]));
     fireEvent.click(within(nav).getByRole("link", { name: "Walk" }));
-    expect(cur()).toEqual(["Walk"]);
+    await waitFor(() => expect(cur()).toEqual(["Walk"]));
   });
 });
 

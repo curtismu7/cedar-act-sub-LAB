@@ -21,7 +21,7 @@ export const HELP_SECTIONS = [
   {
     heading: "How to use the page",
     body: [
-      "Pick a step (1 to 4) or an extra scenario, then press Simulate. The diagram boxes can be dragged; Reset in the header restores them. Speed sets how fast the arrows walk.",
+      "Pick a step (1 to 4) or an extra scenario, then press Simulate. The diagram boxes can be dragged; Reset diagram beside Simulate restores them. Speed above the walk-through sets how fast the arrows walk.",
       "Present (Alt+P) shows the line to say for the scenario you picked. Talk track opens the full script in a dialog you can move, resize or pop out."
     ]
   },

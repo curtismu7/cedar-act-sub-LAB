@@ -1,8 +1,8 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
-import TopMenu from "./top-menu/TopMenu.jsx";
-import StoryToggle, { storyKey } from "./story/StoryToggle.jsx";
+import React, { lazy, Suspense, useEffect, useState } from "react";
+import ShellBar from "./top-menu/ShellBar.jsx";
+import { applyFontSize } from "./top-menu/TopMenu.jsx";
+import { storyKey } from "./story/StoryToggle.jsx";
 import VerifyMark from "./components/VerifyMark.jsx";
-import ShelfLink from "./components/ShelfLink.jsx";
 import HelpDialog from "./help-dialog/HelpDialog.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import { HELP_SECTIONS } from "./helpContent.js";
@@ -18,7 +18,7 @@ import { useApi, postJson } from "./api.js";
 // The version the header shows: package.json's, fixed at build time (vite.config.js).
 const LAB_VERSION = typeof __LAB_VERSION__ === "string" ? __LAB_VERSION__ : null;
 
-// Story mode (shared/story/README.md): the toggle is in the shell's extra slot; the walk-through itself is lazy-loaded, so Demo mode never pays for it.
+// Story mode (shared/story/README.md): the shared menu controls it; the walk-through itself is lazy-loaded, so Demo mode never pays for it.
 const STORY_PREFIX = "cas";
 const StoryRoot = lazy(() => import("./StoryRoot.jsx"));
 // The Real-or-mock modal (shared/mode-modal): the one-line facts the old simulation banner carried. The measured card is static evidence in both modes.
@@ -60,20 +60,22 @@ export default function App() {
     try { return localStorage.getItem("theme") || "auto"; } catch { return "auto"; }
   });
   const [presenter, setPresenter] = useState(false);
+  const [fontSize, setFontSize] = useState("M");
   const [helpOpen, setHelpOpen] = useState(false);
   const [talkOpen, setTalkOpen] = useState(false);
-  // Story mode: on = Demo|Story toggle; toggleKey remounts the toggle so its state matches the view after an Exit.
+  // Story mode stays controlled by App, including an Exit from its overlay.
   const [storyOn, setStoryOn] = useState(() => { try { return localStorage.getItem(storyKey(STORY_PREFIX)) === "story" || new URLSearchParams(window.location.search).has("story"); } catch { return false; } });
-  const [toggleKey, setToggleKey] = useState(0);
   // The section the nav marks as current: follows the link the viewer picked, and the address when it changes.
   const [section, setSection] = useState(() => (typeof location !== "undefined" && location.hash === "#evidence" ? "evidence" : "flow"));
-  const modeBox = useRef(null);
+  // The shared ShellBar exposes the same disabled-mode buttons for the accessibility description below.
 
   useEffect(() => {
     if (theme === "auto") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("theme", theme); } catch { /* none */ }
   }, [theme]);
+
+  useEffect(() => { applyFontSize(fontSize); }, [fontSize]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -95,13 +97,13 @@ export default function App() {
   }, [info.data]);
 
   const realOff = info.data ? info.data.realAvailable === false : false;
-  // The shared TopMenu (byte-pinned) draws the Mode select without a way to describe it, so the visible reason is linked to it here.
+  // Link the selected Mock control to the visible explanation of why this lab is script-only.
   useEffect(() => {
-    const select = modeBox.current && modeBox.current.querySelector('[data-testid="mode-select"]');
-    if (!select) return undefined;
-    if (realOff) select.setAttribute("aria-describedby", "real-reason");
-    else select.removeAttribute("aria-describedby");
-    return () => select.removeAttribute("aria-describedby");
+    const mock = document.querySelector('[data-testid="mode-mock"]');
+    if (!mock) return undefined;
+    if (realOff) mock.setAttribute("aria-describedby", "real-reason");
+    else mock.removeAttribute("aria-describedby");
+    return () => mock.removeAttribute("aria-describedby");
   }, [realOff]);
 
   // Rule 19: the toggle posts the mode, then reloads all data. Real answers 409 here (owner-only, see the reason in the toggle).
@@ -126,59 +128,47 @@ export default function App() {
   // Exit in the Story bar: back to Demo, remembered, and ?story=1 dropped from the address so a reload stays in Demo.
   const leaveStory = () => {
     try { const u = new URL(window.location.href); if (u.searchParams.has("story")) { u.searchParams.delete("story"); window.history.replaceState(null, "", u); } } catch { /* no address to tidy */ }
-    setToggleKey((k) => k + 1);
     onView(false);
   };
 
   const data = catalog.data;
   return (
     <div className="app">
-      <header className="shell-bar">
-        <div className="shell-brand">
-          <span className="brand-mark" aria-hidden="true">◆</span>
-          Cedar act.sub Lab
-        </div>
-        <nav className="shell-nav" aria-label="Sections">
-          <a href="#flow" aria-current={section === "flow" ? "page" : undefined} onClick={() => setSection("flow")}>Walk</a>
-          <a href="#evidence" aria-current={section === "evidence" ? "page" : undefined} onClick={() => setSection("evidence")}>Measured</a>
-        </nav>
-        <div className="shell-right" ref={modeBox}>
-          <TopMenu
-            mode={{ value: source === "real" ? "real" : "mock", onChange: (m) => switchMode(m === "real" ? "real" : "mock"), realAvailable: info.data ? info.data.realAvailable !== false : null, realHint: info.data?.realReason || undefined }}
-            theme={{ value: theme, onChange: setTheme }}
-            present={{ active: presenter, onToggle: () => setPresenter((v) => !v), label: "Presenter (Alt+P)" }}
-            talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v) }}
-            help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
-            version={LAB_VERSION}
-            onReset={reset}
-            extra={<>
-              <label className="speed-control" htmlFor="speed">Speed
-                <select id="speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-                  <option value={0.5}>0.5×</option>
-                  <option value={1}>1×</option>
-                  <option value={2}>2×</option>
-                  <option value={4}>4×</option>
-                </select>
-              </label>
-              <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onView} />
-              {realOff ? (
-                <span id="real-reason" className="real-reason" data-testid="real-reason">
-                  Real is owner-only: run <code>npm run real</code> in a terminal (see Run it yourself, below).
-                </span>
-              ) : source === "real" ? (
-                <span id="real-reason" className="real-reason" data-testid="real-on-hint">
-                  REAL mode: the Real run panel below talks to your PingFederate and door. Everything else stays simulated.
-                </span>
-              ) : null}
-            </>}
-          >
-            <ShelfLink />
-            <VerifyMark id="cedar-act-sub-lab" />
-          </TopMenu>
-        </div>
-      </header>
-      <div className="accent-rule" aria-hidden="true" />
+      <ShellBar
+        brand={{ mark: "◆", name: "Cedar act.sub Lab", href: "#" }}
+        nav={{ items: [{ id: "flow", label: "Walk" }, { id: "evidence", label: "Measured" }], current: section }}
+        mode={{ value: source === "real" ? "real" : "mock", onChange: (m) => switchMode(m === "real" ? "real" : "mock"), realAvailable: info.data ? info.data.realAvailable !== false : null, realHint: info.data?.realReason || undefined }}
+        demoStory={{ value: storyOn ? "story" : "demo", onChange: (value) => onView(value === "story") }}
+        theme={{ value: theme, onChange: setTheme }}
+        fontSize={{ value: fontSize, onChange: setFontSize }}
+        shelf
+        present={{ active: presenter, onToggle: () => setPresenter((v) => !v), label: "Presenter (Alt+P)" }}
+        talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v) }}
+        help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
+        version={LAB_VERSION}
+        onReset={reset}
+      />
       <main>
+        <VerifyMark id="cedar-act-sub-lab" />
+        <div className="lab-controls" data-testid="lab-controls">
+          <label className="speed-control" htmlFor="speed">Speed
+            <select id="speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+              <option value={0.5}>0.5×</option>
+              <option value={1}>1×</option>
+              <option value={2}>2×</option>
+              <option value={4}>4×</option>
+            </select>
+          </label>
+          {realOff ? (
+            <span id="real-reason" className="real-reason" data-testid="real-reason">
+              Real is owner-only: run <code>npm run real</code> in a terminal (see Run it yourself, below).
+            </span>
+          ) : source === "real" ? (
+            <span id="real-reason" className="real-reason" data-testid="real-on-hint">
+              REAL mode: the Real run panel below talks to your PingFederate and door. Everything else stays simulated.
+            </span>
+          ) : null}
+        </div>
         {(catalog.error || info.error) && (
           <div className="error-pane" role="alert" data-testid="load-error">
             <span>The page could not load its data: {catalog.error || info.error}.</span>

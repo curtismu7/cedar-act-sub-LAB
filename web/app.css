@@ -1,40 +1,12 @@
 /* App-specific styles on top of the vendored family stylesheet. Theme tokens only (no literal colours), so light and dark both work. */
 
-.shell-bar {
+/* Canonical ShellBar owns the brand, navigation, accent rule and overflow. */
+.lab-controls {
   display: flex;
-  align-items: center;
-  gap: 16px;
   flex-wrap: wrap;
-  padding: 10px 16px;
-  background: var(--box-dark);
-  color: var(--on-box);
-}
-
-.shell-brand  { font-weight: 700; }
-
-.accent-rule {
-  height: 3px;
-  background: var(--accent-gradient);
-}
-
-.shell-nav a {
-  color: inherit;
-  text-decoration: none;
-  padding: 4px 14px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-}
-
-.shell-nav a[aria-current="page"] {
-  background: var(--accent-gradient);
-  color: var(--on-accent);
-}
-
-.shell-right {
-  margin-left: auto;
-  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px 16px;
+  margin-top: 8px;
 }
 
 main {
@@ -285,17 +257,6 @@ td {
   td {
     min-width: 4.5rem;
     padding: 6px;
-  }
-}
-
-@media (max-width: 600px) {
-  .shell-bar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .shell-right {
-    margin-left: 0;
   }
 }
 

@@ -29,17 +29,20 @@ const REAL_REASON = "Real is owner-only and runs from your terminal: npm run rea
 
 function mockFetch({ modeStatus = {}, source = "mock" } = {}) {
   const calls = [];
+  let currentSource = source;
   global.fetch = (path, opts) => {
     const method = (opts && opts.method) || "GET";
     calls.push({ path, method, body: opts && opts.body });
     const j = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
     if (path === "/api/catalog") return j(catalog());
-    if (path === "/api/info") return j({ source, realAvailable: source === "real", realReason: REAL_REASON });
+    if (path === "/api/info") return j({ source: currentSource, realAvailable: currentSource === "real", realReason: REAL_REASON });
     if (path === "/api/run") return j(runScenario(SCENARIOS.find((s) => s.id === JSON.parse(opts.body).scenario)));
     if (path === "/api/reset") return j({ ok: true });
     if (path === "/api/mode") {
       const want = JSON.parse(opts.body).source;
-      return want === "real" ? j({ error: REAL_REASON }, 409) : j({ source: "mock" });
+      if (want === "real") return j({ error: REAL_REASON }, 409);
+      currentSource = want;
+      return j({ source: currentSource });
     }
     return j({}, 404);
   };
@@ -114,46 +117,84 @@ describe("the page", () => {
     await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
   });
 
-  it("renders the shared TopMenu in the header, with mode, theme, presenter and Reset", async () => {
+  it("renders the shared TopMenu in the header, with Mock/Real, View, Presenter and Reset", async () => {
     mockFetch();
     render(<App />);
     const menu = await screen.findByTestId("top-menu");
     expect(menu.closest("header.shell-bar")).not.toBeNull();
-    for (const id of ["mode-select", "theme-select", "presenter", "reset"]) expect(within(menu).getByTestId(id)).toBeTruthy();
+    for (const id of ["mode-seg", "view-menu", "presenter", "reset"]) expect(within(menu).getByTestId(id)).toBeTruthy();
   });
 
-  it("the Real option is disabled and carries the visible reason; Mock is the pressed value", async () => {
+  it("Real is unavailable through aria-disabled and carries the visible reason; Mock is pressed", async () => {
     mockFetch();
     render(<App />);
-    await waitFor(() => expect(screen.getByTestId("mode-real").disabled).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "true"));
     expect(screen.getByTestId("mode-real").title).toBe(REAL_REASON);
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("the toggle posts the mode: Real answers 409 and nothing changes, Mock answers 200 and reloads the data", async () => {
+  it("the mode buttons block unavailable Real and do not post a redundant Mock selection", async () => {
     const calls = mockFetch();
     render(<App />);
-    const select = await screen.findByTestId("mode-select");
+    const mock = await screen.findByTestId("mode-mock");
+    const real = screen.getByTestId("mode-real");
     await waitFor(() => expect(screen.getByTestId("scenario-picker")).toBeTruthy());
     const catalogLoads = () => calls.filter((c) => c.path === "/api/catalog").length;
     const before = catalogLoads();
-    fireEvent.change(select, { target: { value: "real" } });
-    await waitFor(() => expect(calls.some((c) => c.path === "/api/mode" && JSON.parse(c.body).source === "real")).toBe(true));
+    fireEvent.click(real);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(calls.some((c) => c.path === "/api/mode")).toBe(false);
+    expect(catalogLoads()).toBe(before);
+    expect(mock).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(mock);
     await new Promise((r) => setTimeout(r, 30));
     expect(catalogLoads()).toBe(before);
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
-    fireEvent.change(select, { target: { value: "mock" } });
-    await waitFor(() => expect(catalogLoads()).toBe(before + 1));
-    expect(calls.some((c) => c.path === "/api/mode" && JSON.parse(c.body).source === "mock")).toBe(true);
+    expect(calls.some((c) => c.path === "/api/mode" && JSON.parse(c.body).source === "mock")).toBe(false);
   });
 
-  it("theme select sets and clears data-theme", async () => {
+  it("the selected Real is a no-op and a successful switch to Mock reloads the catalog", async () => {
+    const calls = mockFetch({ source: "real" });
+    render(<App />);
+    const real = await screen.findByTestId("mode-real");
+    await screen.findByTestId("scenario-picker");
+    await waitFor(() => expect(real).toHaveAttribute("aria-pressed", "true"));
+    const catalogLoads = () => calls.filter((c) => c.path === "/api/catalog").length;
+    const before = catalogLoads();
+    // The canonical controlled segment deliberately ignores a redundant click on its selected value.
+    fireEvent.click(real);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(calls.some((c) => c.path === "/api/mode")).toBe(false);
+    expect(catalogLoads()).toBe(before);
+    expect(real).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByTestId("mode-mock"));
+    await waitFor(() => expect(catalogLoads()).toBe(before + 1));
+    expect(calls.some((c) => c.path === "/api/mode" && JSON.parse(c.body).source === "mock")).toBe(true);
+    await waitFor(() => expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true"));
+  });
+
+  it("uses the complete ShellBar and applies the controlled text-size choice", async () => {
     mockFetch();
     render(<App />);
-    const select = await screen.findByTestId("theme-select");
-    fireEvent.change(select, { target: { value: "dark" } });
+    await screen.findByTestId("mode-modal");
+    expect(screen.getByTestId("shell-bar")).toHaveClass("shell-bar--std");
+    expect(screen.getByTestId("shell-bar").querySelector(".shell-bar__in")).not.toBeNull();
+    expect(screen.getByTestId("shell-bar").querySelector(".shelf-verification")).toBeNull();
+    fireEvent.click(screen.getByTestId("menu-button"));
+    expect(screen.getByTestId("sheet-story-toggle")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("menu-button"));
+    fireEvent.click(screen.getByTestId("view-menu"));
+    fireEvent.click(screen.getByTestId("view-font-L"));
+    expect(document.documentElement.style.getPropertyValue("--fs")).toBe("18px");
+    expect(screen.getByTestId("view-font-L")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("theme controls set and clear data-theme", async () => {
+    mockFetch();
+    render(<App />);
+    fireEvent.click(await screen.findByTestId("view-menu"));
+    fireEvent.click(screen.getByTestId("view-theme-dark"));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    fireEvent.change(select, { target: { value: "auto" } });
+    fireEvent.click(screen.getByTestId("view-theme-auto"));
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 

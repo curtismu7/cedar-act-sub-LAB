@@ -11,10 +11,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const sha = (p) => createHash("sha256").update(readFileSync(join(root, p))).digest("hex");
 const pins = (file) => readFileSync(join(root, file), "utf8").split("\n").filter((l) => /^[0-9a-f]{64}\s/.test(l)).map((l) => l.split(/\s+/));
 
-test("web/src/top-menu/* matches top-menu.sha256 and both files are pinned", () => {
+test("web/src/top-menu/* matches top-menu.sha256 and all six runtime files are pinned", () => {
   const dir = "web/src/top-menu";
   const p = pins(`${dir}/top-menu.sha256`);
-  assert.deepEqual(p.map(([, f]) => f).sort(), ["TopMenu.jsx", "top-menu.css"]);
+  assert.deepEqual(p.map(([, f]) => f).sort(), ["ReleaseNotes.jsx", "ShellBar.jsx", "TopMenu.jsx", "pageScroll.js", "ping-identity.svg", "top-menu.css"].sort());
   for (const [hash, file] of p) assert.equal(sha(`${dir}/${file}`), hash, `${file} differs from top-menu.sha256 (hand-edited, or re-vendored without re-pinning)`);
 });
 
@@ -42,10 +42,10 @@ test("the shared dialogs (floating-dialog, help-dialog, talk-track, mode-modal) 
   }
 });
 
-test("the shared TopMenu is the one the page imports, and the vendored stylesheet and attribution check are present", () => {
+test("the shared ShellBar is the one the page imports, and the vendored stylesheet and attribution check are present", () => {
   const app = readFileSync(join(root, "web/src/App.jsx"), "utf8");
-  assert.match(app, /import TopMenu from "\.\/top-menu\/TopMenu\.jsx"/);
-  assert.match(app, /<TopMenu\b/);
+  assert.match(app, /import ShellBar from "\.\/top-menu\/ShellBar\.jsx"/);
+  assert.match(app, /<ShellBar\b/);
   assert.ok(existsSync(join(root, "web/standalone-ui.css")));
   assert.ok(existsSync(join(root, "scripts/check-no-ai-attribution.sh")));
   assert.ok(existsSync(join(root, "test/kit/demo-kit-conformance.mjs")));
